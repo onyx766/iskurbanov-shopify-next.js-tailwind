@@ -8,13 +8,30 @@ export default function ShopProvider({ children }) {
   const [cartOpen, setCartOpen] = useState(false)
   const [checkoutId, setCheckoutId] = useState('')
   const [checkoutUrl, setCheckoutUrl] = useState('')
+  const [cartLoading, setCartLoading] = useState(false)
+
+  useEffect(() => {
+    if (localStorage.checkout_id) {
+      const cartObject = JSON.parse(localStorage.checkout_id)
+
+      if (cartObject[0].id) {
+        setCart([cartObject[0]])
+      } else if (cartObject[0].length > 0) {
+        setCart(...[cartObject[0]])
+      }
+
+      setCheckoutId(cartObject[1].id)
+      setCheckoutUrl(cartObject[1].webUrl)
+    }
+
+  }, [])
 
 
   async function addToCart(newItem) {
+    setCartOpen(true)
+
     if(cart.length === 0) {
       setCart([newItem])
-
-      console.log(newItem)
 
       const checkout = await createCheckout(newItem.id, newItem.variantQuantity)
 
@@ -23,21 +40,52 @@ export default function ShopProvider({ children }) {
 
       localStorage.setItem("checkout_id", JSON.stringify([newItem, checkout]))
     } else {
-      let newCart = [...cart]
-
+      let newCart = []
+      let added = false
+      
       cart.map(item => {
         if (item.id === newItem.id) {
           item.variantQuantity++
           newCart = [...cart]
-        } else {
-          newCart = [...cart, newItem]
-        }
+          added = true
+        } 
       })
+
+      if(!added) {
+        newCart = [...cart, newItem]
+      }
 
       setCart(newCart)
       const newCheckout = await updateCheckout(checkoutId, newCart)
       localStorage.setItem("checkout_id", JSON.stringify([newCart, newCheckout]))
     }
+  }
+
+  async function removeCartItem(itemToRemove) {
+    const updatedCart = cart.filter(item => item.id !== itemToRemove)
+    setCartLoading(true)
+
+    setCart(updatedCart)
+
+    const newCheckout = await updateCheckout(checkoutId, updatedCart)
+
+    localStorage.setItem("checkout_id", JSON.stringify([updatedCart, newCheckout]))
+    setCartLoading(false)
+
+    if (cart.length === 1) {
+      setCartOpen(false)
+    }
+  }
+
+  async function clearCart() {
+    const updatedCart = []
+    
+    setCart(updatedCart)
+
+    const newCheckout = await updateCheckout(checkoutId, updatedCart)
+
+    localStorage.setItem("checkout_id", JSON.stringify([updatedCart, newCheckout]))
+
   }
 
 
@@ -47,7 +95,10 @@ export default function ShopProvider({ children }) {
       cartOpen,
       setCartOpen,
       addToCart,
-      checkoutUrl
+      checkoutUrl,
+      removeCartItem,
+      clearCart,
+      cartLoading
     }}>
       {children}
     </CartContext.Provider>
